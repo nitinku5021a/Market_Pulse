@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info:
+  title: Market Pulse Brief API
+  version: 0.1.0
+  description: Read-only API for Market Pulse morning briefs (MVP).
+servers:
+  - url: http://localhost:8000
+paths:
+  /latest-brief:
+    get:
+      operationId: getLatestBrief
+      summary: Get latest morning brief
+      responses:
+        "200":
+          description: Latest brief
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brief"
+        "404":
+          description: No briefs available
+  /brief/{date}:
+    get:
+      operationId: getBriefByDate
+      summary: Get brief by date
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+            example: "2026-05-20"
+      responses:
+        "200":
+          description: Brief for requested date
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brief"
+        "404":
+          description: Brief not found
+  /brief-history:
+    get:
+      operationId: getBriefHistory
+      summary: List historical briefs (newest first)
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        "200":
+          description: A list of briefs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Brief"
+  /ingest-brief:
+    post:
+      operationId: ingestBrief
+      summary: Ingest a generated brief (for n8n)
+      description: Stores the brief and triggers an FCM push (topic-based) when configured.
+      parameters:
+        - name: X-API-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestBrief"
+      responses:
+        "200":
+          description: Stored brief
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brief"
+        "401":
+          description: Unauthorized
+  /devices/register:
+    post:
+      operationId: registerDevice
+      summary: Register a device FCM token (optional)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceRegistration"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /devices/unregister:
+    post:
+      operationId: unregisterDevice
+      summary: Unregister a device FCM token (optional)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceRegistration"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+components:
+  schemas:
+    Brief:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - generated_at
+        - brief_text
+        - verdict
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2026-05-20"
+        generated_at:
+          type: string
+          format: date-time
+          example: "2026-05-20T07:45:00Z"
+        brief_text:
+          type: string
+          example: "Equities: ...\nVolatility: ...\n..."
+        verdict:
+          type: string
+          example: "Risk-off global setup with elevated volatility; expect cautious Indian open."
+    IngestBrief:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - brief_text
+        - verdict
+      properties:
+        date:
+          type: string
+          format: date
+        generated_at:
+          type: string
+          format: date-time
+          description: Optional. If omitted, server uses current time (UTC).
+        brief_text:
+          type: string
+        verdict:
+          type: string
+    DeviceRegistration:
+      type: object
+      additionalProperties: false
+      required:
+        - fcm_token
+      properties:
+        fcm_token:
+          type: string
+        platform:
+          type: string
+          nullable: true
+          example: "android"
+    Ok:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: "ok"
